@@ -17,15 +17,6 @@ sealed interface ContextObject {
   data class Don(val id: DonInstanceId) : ContextObject
 }
 
-data class SelectionResult(
-  val cards: List<CardInstanceId> = emptyList(),
-  val dons: List<DonInstanceId> = emptyList(),
-)
-
-data class LookResult(
-  val cards: List<CardInstanceId>,
-)
-
 data class RevealResult(
   val cards: List<CardInstanceId>,
   val recipients: Set<PlayerId>,
@@ -56,4 +47,6 @@ data class EffectContext(
   val characteristicContext: CharacteristicContext? = gameState.turnState?.let {
     CharacteristicContext(it.turnPlayer)
   },
+  /** Monotonic position assigned by the resolution executor to the current step. */
+  val resolutionSequence: Long? = null,
 )
