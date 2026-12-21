@@ -37,7 +37,7 @@ enum class InstanceIdentityRelation { SAME, DIFFERENT }
 enum class DonCountScope { FIELD, COST_AREA, DON_DECK }
 enum class CardObjectKind { CARD, DON }
 
-enum class ReferenceKind {
+enum class ReferenceForm {
   SOURCE, EVENT_OBJECT, PLAYER, AREA, SELECTED_OBJECT, SELECTED_SET,
   TEXT_DESIGNATED_OBJECT, ATTACKER, ATTACK_TARGET, BATTLE,
   TOP_CARD, CANDIDATE,
@@ -54,7 +54,7 @@ enum class CountSourceKind {
 
 @Serializable
 data class Reference(
-  val kind: ReferenceKind,
+  val kind: ReferenceForm,
   val role: PlayerRole? = null,
   val player: PlayerRole? = null,
   @SerialName("name") val areaName: FclArea? = null,
