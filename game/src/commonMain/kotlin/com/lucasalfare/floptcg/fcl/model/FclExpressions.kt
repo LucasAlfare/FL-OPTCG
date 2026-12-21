@@ -10,13 +10,11 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 enum class PlayerRole {
-  YOU, OPPONENT, TURN_PLAYER, NON_TURN_PLAYER, CONTEXT_PLAYER,
-  OWNER, CONTROLLER, ACTIVATOR, CHOOSER, EXECUTOR, AFFECTED,
+  YOU, OPPONENT, TURN_PLAYER, NON_TURN_PLAYER, CONTEXT_PLAYER, OWNER, CONTROLLER, ACTIVATOR, CHOOSER, EXECUTOR, AFFECTED,
 }
 
 enum class FclArea {
-  DECK, DON_DECK, HAND, TRASH, LEADER_AREA, CHARACTER_AREA,
-  STAGE_AREA, COST_AREA, LIFE_AREA,
+  DECK, DON_DECK, HAND, TRASH, LEADER_AREA, CHARACTER_AREA, STAGE_AREA, COST_AREA, LIFE_AREA,
 }
 
 enum class FclState { ACTIVE, RESTED }
@@ -26,10 +24,7 @@ enum class FclPosition { TOP, BOTTOM, NORMAL }
 enum class CompareOperator { EQ, GT, GTE, LT, LTE, INCLUSIVE_RANGE }
 
 enum class PropertyName {
-  CATEGORY, NAME, COLOR, TYPE, ATTRIBUTE, POWER, BASE_POWER,
-  COST, BASE_COST, LEADER_LIFE, COUNTER, STATE, AREA,
-  PLAYER_CONTEXT, OWNER, CONTROLLER, KEYWORD_EFFECT, KEYWORD,
-  DON_GIVEN_TO_CARD,
+  CATEGORY, NAME, COLOR, TYPE, ATTRIBUTE, POWER, BASE_POWER, COST, BASE_COST, LEADER_LIFE, COUNTER, STATE, AREA, PLAYER_CONTEXT, OWNER, CONTROLLER, KEYWORD_EFFECT, KEYWORD, DON_GIVEN_TO_CARD,
 }
 
 enum class ColorSetRelation { DISJOINT, OVERLAPS, EQUAL }
@@ -38,14 +33,11 @@ enum class DonCountScope { FIELD, COST_AREA, DON_DECK }
 enum class CardObjectKind { CARD, DON }
 
 enum class ReferenceForm {
-  SOURCE, EVENT_OBJECT, PLAYER, AREA, SELECTED_OBJECT, SELECTED_SET,
-  TEXT_DESIGNATED_OBJECT, ATTACKER, ATTACK_TARGET, BATTLE,
-  TOP_CARD, CANDIDATE,
+  SOURCE, EVENT_OBJECT, PLAYER, AREA, SELECTED_OBJECT, SELECTED_SET, TEXT_DESIGNATED_OBJECT, ATTACKER, ATTACK_TARGET, BATTLE, TOP_CARD, CANDIDATE,
 }
 
 enum class ValueKind {
-  LITERAL, PROPERTY, COUNT_AREA, COUNT_OBJECTS, COUNT_SELECTION,
-  DON_COUNT, DON_GIVEN, SUM_COST, COUNT_GROUPS, SCALE,
+  LITERAL, PROPERTY, COUNT_AREA, COUNT_OBJECTS, COUNT_SELECTION, DON_COUNT, DON_GIVEN, SUM_COST, COUNT_GROUPS, SCALE,
 }
 
 enum class CountSourceKind {
@@ -83,9 +75,18 @@ object LiteralValueSerializer : KSerializer<LiteralValue> {
   }
 
   override fun deserialize(decoder: Decoder): LiteralValue {
-    try { return LiteralValue.Str(decoder.decodeString()) } catch (_: SerializationException) {}
-    try { return LiteralValue.IntVal(decoder.decodeLong()) } catch (_: SerializationException) {}
-    try { return LiteralValue.BoolVal(decoder.decodeBoolean()) } catch (_: SerializationException) {}
+    try {
+      return LiteralValue.Str(decoder.decodeString())
+    } catch (_: SerializationException) {
+    }
+    try {
+      return LiteralValue.IntVal(decoder.decodeLong())
+    } catch (_: SerializationException) {
+    }
+    try {
+      return LiteralValue.BoolVal(decoder.decodeBoolean())
+    } catch (_: SerializationException) {
+    }
     throw SerializationException("Unsupported literal value")
   }
 }

@@ -89,42 +89,65 @@ object EditorialExtraValueSerializer : KSerializer<EditorialExtraValue> {
       is EditorialExtraValue.LongVal -> encoder.encodeLong(value.value)
       is EditorialExtraValue.DoubleVal -> encoder.encodeDouble(value.value)
       is EditorialExtraValue.BoolVal -> encoder.encodeBoolean(value.value)
-      is EditorialExtraValue.StrList ->
-        encoder.encodeSerializableValue(ListSerializer(String.serializer()), value.value)
-      is EditorialExtraValue.LongList ->
-        encoder.encodeSerializableValue(ListSerializer(Long.serializer()), value.value)
-      is EditorialExtraValue.DoubleList ->
-        encoder.encodeSerializableValue(ListSerializer(Double.serializer()), value.value)
-      is EditorialExtraValue.BoolList ->
-        encoder.encodeSerializableValue(ListSerializer(Boolean.serializer()), value.value)
+      is EditorialExtraValue.StrList -> encoder.encodeSerializableValue(
+        ListSerializer(String.serializer()),
+        value.value
+      )
+
+      is EditorialExtraValue.LongList -> encoder.encodeSerializableValue(ListSerializer(Long.serializer()), value.value)
+      is EditorialExtraValue.DoubleList -> encoder.encodeSerializableValue(
+        ListSerializer(Double.serializer()),
+        value.value
+      )
+
+      is EditorialExtraValue.BoolList -> encoder.encodeSerializableValue(
+        ListSerializer(Boolean.serializer()),
+        value.value
+      )
     }
   }
 
   override fun deserialize(decoder: Decoder): EditorialExtraValue {
-    try { return EditorialExtraValue.Str(decoder.decodeString()) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.LongVal(decoder.decodeLong()) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.DoubleVal(decoder.decodeDouble()) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.BoolVal(decoder.decodeBoolean()) } catch (_: SerializationException) {}
+    try {
+      return EditorialExtraValue.Str(decoder.decodeString())
+    } catch (_: SerializationException) {
+    }
+    try {
+      return EditorialExtraValue.LongVal(decoder.decodeLong())
+    } catch (_: SerializationException) {
+    }
+    try {
+      return EditorialExtraValue.DoubleVal(decoder.decodeDouble())
+    } catch (_: SerializationException) {
+    }
+    try {
+      return EditorialExtraValue.BoolVal(decoder.decodeBoolean())
+    } catch (_: SerializationException) {
+    }
     try {
       return EditorialExtraValue.StrList(
         decoder.decodeSerializableValue(ListSerializer(String.serializer()))
       )
-    } catch (_: SerializationException) {}
+    } catch (_: SerializationException) {
+    }
     try {
       return EditorialExtraValue.LongList(
         decoder.decodeSerializableValue(ListSerializer(Long.serializer()))
       )
-    } catch (_: SerializationException) {}
+    } catch (_: SerializationException) {
+    }
     try {
       return EditorialExtraValue.DoubleList(
         decoder.decodeSerializableValue(ListSerializer(Double.serializer()))
       )
-    } catch (_: SerializationException) {}
+    } catch (_: SerializationException) {
+    }
     try {
       return EditorialExtraValue.BoolList(
         decoder.decodeSerializableValue(ListSerializer(Boolean.serializer()))
       )
-    } catch (_: SerializationException) {}
+    } catch (_: SerializationException) {
+    }
     throw SerializationException("Unsupported editorial.extra value")
   }
 }

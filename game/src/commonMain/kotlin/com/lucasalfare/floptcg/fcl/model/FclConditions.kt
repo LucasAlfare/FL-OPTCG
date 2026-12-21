@@ -5,9 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class TestKind {
-  PROPERTY_COMPARE, PLAYER_TURN, DON_GIVEN_TO_SOURCE, DON_IN_FIELD,
-  AREA_COUNT, OBJECT_COUNT, SUM_COST, EVENT_ACTIVATED_BY,
-  COLOR_SET_COMPARE, INSTANCE_IDENTITY_COMPARE,
+  PROPERTY_COMPARE, PLAYER_TURN, DON_GIVEN_TO_SOURCE, DON_IN_FIELD, AREA_COUNT, OBJECT_COUNT, SUM_COST, EVENT_ACTIVATED_BY, COLOR_SET_COMPARE, INSTANCE_IDENTITY_COMPARE,
 }
 
 @Serializable
@@ -30,8 +28,7 @@ data class Test(
   @SerialName("sum_cost") val sumCost: SumCostTest? = null,
   @SerialName("event_activated_by") val eventActivatedBy: EventActivatedBy? = null,
   @SerialName("color_set_compare") val colorSetCompare: ColorSetCompare? = null,
-  @SerialName("instance_identity_compare")
-  val instanceIdentityCompare: InstanceIdentityCompare? = null,
+  @SerialName("instance_identity_compare") val instanceIdentityCompare: InstanceIdentityCompare? = null,
 )
 
 @Serializable

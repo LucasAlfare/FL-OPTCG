@@ -1,7 +1,5 @@
 package com.lucasalfare.floptcg.core
 
-import kotlin.jvm.JvmInline
-
 @JvmInline
 value class PlayerId(val value: Int)
 

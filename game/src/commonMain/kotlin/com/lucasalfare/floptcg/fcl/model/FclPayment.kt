@@ -3,13 +3,7 @@ package com.lucasalfare.floptcg.fcl.model
 import kotlinx.serialization.Serializable
 
 enum class PaymentKind {
-  REST_DON,
-  DON_MINUS,
-  REST_CARD,
-  TRASH_HAND_CARD,
-  RETURN_CHARACTER_TO_OWNER_HAND,
-  ADD_LIFE_TO_HAND,
-  PLACE_HAND_CARD_BOTTOM_DECK,
+  REST_DON, DON_MINUS, REST_CARD, TRASH_HAND_CARD, RETURN_CHARACTER_TO_OWNER_HAND, ADD_LIFE_TO_HAND, PLACE_HAND_CARD_BOTTOM_DECK,
 }
 
 @Serializable

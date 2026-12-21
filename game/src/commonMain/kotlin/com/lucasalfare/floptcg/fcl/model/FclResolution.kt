@@ -4,8 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class ResolutionStepKind {
-  SELECT, REMAINDER, OPERATION, IF, THEN, IF_YOU_DO, OPTIONAL,
-  CHOOSE_MODE, SIMULTANEOUS, REPEAT,
+  SELECT, REMAINDER, OPERATION, IF, THEN, IF_YOU_DO, OPTIONAL, CHOOSE_MODE, SIMULTANEOUS, REPEAT,
 }
 
 @Serializable
