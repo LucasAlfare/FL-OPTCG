@@ -1,5 +1,6 @@
 package com.lucasalfare.floptcg.state
 
+import com.lucasalfare.floptcg.core.CardFace
 import com.lucasalfare.floptcg.core.CardInstanceId
 import com.lucasalfare.floptcg.core.CardState
 import com.lucasalfare.floptcg.core.DonInstanceId
@@ -12,6 +13,7 @@ data class CardInstance(
   val owner: PlayerId,
   val controller: PlayerId,
   val state: CardState? = null,
+  val face: CardFace = CardFace.FACE_UP,
   val attachedDon: List<DonInstanceId> = emptyList(),
   val playedThisTurn: Boolean = false,
 )
