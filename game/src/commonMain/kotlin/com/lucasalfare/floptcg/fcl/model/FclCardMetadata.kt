@@ -1,0 +1,130 @@
+package com.lucasalfare.floptcg.fcl.model
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+
+@Serializable
+data class Source(
+  @SerialName("raw_text") val rawText: String,
+  @SerialName("current_text") val currentText: String,
+  val language: String,
+  val region: String,
+  val edition: String? = null,
+  val references: List<SourceReference> = emptyList(),
+)
+
+@Serializable
+data class SourceReference(
+  val id: String,
+  val kind: ReferenceKind,
+  val document: String,
+  val url: String,
+  val version: String? = null,
+  val section: String? = null,
+  val date: String? = null,
+)
+
+@Serializable
+data class Translation(
+  val status: TranslationStatus,
+  val notes: String? = null,
+  val blockers: List<TranslationBlocker> = emptyList(),
+)
+
+@Serializable
+data class TranslationBlocker(
+  val code: String,
+  val scope: BlockerScope,
+  @SerialName("source_excerpt") val sourceExcerpt: String,
+  val reason: String,
+  @SerialName("ability_id") val abilityId: String? = null,
+  @SerialName("effect_id") val effectId: String? = null,
+  val references: List<String>? = null,
+)
+
+@Serializable
+data class Editorial(
+  val printings: List<EditorialPrinting> = emptyList(),
+  val extra: Map<String, EditorialExtraValue> = emptyMap(),
+)
+
+@Serializable
+data class EditorialPrinting(
+  @SerialName("set_id") val setId: String? = null,
+  val rarity: String? = null,
+  @SerialName("art_id") val artId: String? = null,
+  val illustrator: String? = null,
+  @SerialName("thumbnail_role") val thumbnailRole: ThumbnailRole? = null,
+  @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
+  val rights: String? = null,
+)
+
+@Serializable(with = EditorialExtraValueSerializer::class)
+sealed class EditorialExtraValue {
+  data class Str(val value: String) : EditorialExtraValue()
+  data class LongVal(val value: Long) : EditorialExtraValue()
+  data class DoubleVal(val value: Double) : EditorialExtraValue()
+  data class BoolVal(val value: Boolean) : EditorialExtraValue()
+  data class StrList(val value: List<String>) : EditorialExtraValue()
+  data class LongList(val value: List<Long>) : EditorialExtraValue()
+  data class DoubleList(val value: List<Double>) : EditorialExtraValue()
+  data class BoolList(val value: List<Boolean>) : EditorialExtraValue()
+}
+
+object EditorialExtraValueSerializer : KSerializer<EditorialExtraValue> {
+  override val descriptor: SerialDescriptor =
+    buildClassSerialDescriptor("com.lucasalfare.floptcg.fcl.model.EditorialExtraValue")
+
+  override fun serialize(encoder: Encoder, value: EditorialExtraValue) {
+    when (value) {
+      is EditorialExtraValue.Str -> encoder.encodeString(value.value)
+      is EditorialExtraValue.LongVal -> encoder.encodeLong(value.value)
+      is EditorialExtraValue.DoubleVal -> encoder.encodeDouble(value.value)
+      is EditorialExtraValue.BoolVal -> encoder.encodeBoolean(value.value)
+      is EditorialExtraValue.StrList ->
+        encoder.encodeSerializableValue(ListSerializer(String.serializer()), value.value)
+      is EditorialExtraValue.LongList ->
+        encoder.encodeSerializableValue(ListSerializer(Long.serializer()), value.value)
+      is EditorialExtraValue.DoubleList ->
+        encoder.encodeSerializableValue(ListSerializer(Double.serializer()), value.value)
+      is EditorialExtraValue.BoolList ->
+        encoder.encodeSerializableValue(ListSerializer(Boolean.serializer()), value.value)
+    }
+  }
+
+  override fun deserialize(decoder: Decoder): EditorialExtraValue {
+    try { return EditorialExtraValue.Str(decoder.decodeString()) } catch (_: SerializationException) {}
+    try { return EditorialExtraValue.LongVal(decoder.decodeLong()) } catch (_: SerializationException) {}
+    try { return EditorialExtraValue.DoubleVal(decoder.decodeDouble()) } catch (_: SerializationException) {}
+    try { return EditorialExtraValue.BoolVal(decoder.decodeBoolean()) } catch (_: SerializationException) {}
+    try {
+      return EditorialExtraValue.StrList(
+        decoder.decodeSerializableValue(ListSerializer(String.serializer()))
+      )
+    } catch (_: SerializationException) {}
+    try {
+      return EditorialExtraValue.LongList(
+        decoder.decodeSerializableValue(ListSerializer(Long.serializer()))
+      )
+    } catch (_: SerializationException) {}
+    try {
+      return EditorialExtraValue.DoubleList(
+        decoder.decodeSerializableValue(ListSerializer(Double.serializer()))
+      )
+    } catch (_: SerializationException) {}
+    try {
+      return EditorialExtraValue.BoolList(
+        decoder.decodeSerializableValue(ListSerializer(Boolean.serializer()))
+      )
+    } catch (_: SerializationException) {}
+    throw SerializationException("Unsupported editorial.extra value")
+  }
+}
