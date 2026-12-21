@@ -8,6 +8,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.*
 
 enum class PlayerRole {
   YOU, OPPONENT, TURN_PLAYER, NON_TURN_PLAYER, CONTEXT_PLAYER, OWNER, CONTROLLER, ACTIVATOR, CHOOSER, EXECUTOR, AFFECTED,
@@ -42,7 +43,7 @@ data class Reference(
   @SerialName("name") val areaName: FclArea? = null,
   val selection: String? = null,
   val designation: String? = null,
-  val area: FclArea? = null,
+  val area: Reference? = null,
 )
 
 @Serializable(with = LiteralValueSerializer::class)
@@ -65,10 +66,18 @@ object LiteralValueSerializer : KSerializer<LiteralValue> {
   }
 
   override fun deserialize(decoder: Decoder): LiteralValue {
-    try { return LiteralValue.Str(decoder.decodeString()) } catch (_: SerializationException) {}
-    try { return LiteralValue.IntVal(decoder.decodeLong()) } catch (_: SerializationException) {}
-    try { return LiteralValue.BoolVal(decoder.decodeBoolean()) } catch (_: SerializationException) {}
-    throw SerializationException("Unsupported literal value")
+    val jsonDecoder =
+      decoder as? JsonDecoder ?: throw SerializationException("LiteralValueSerializer requires JsonDecoder")
+    val element = jsonDecoder.decodeJsonElement()
+    if (element !is JsonPrimitive) {
+      throw SerializationException("LiteralValue must be primitive, got $element")
+    }
+    return when {
+      element.isString -> LiteralValue.Str(element.content)
+      element.booleanOrNull != null -> LiteralValue.BoolVal(element.boolean)
+      element.longOrNull != null -> LiteralValue.IntVal(element.long)
+      else -> throw SerializationException("Unsupported literal primitive: $element")
+    }
   }
 }
 
@@ -162,36 +171,52 @@ object ValueSerializer : KSerializer<Value> {
   override val descriptor: SerialDescriptor = delegate.descriptor
 
   override fun serialize(encoder: Encoder, value: Value) {
-    encoder.encodeSerializableValue(delegate, ValueObject(
-      literal = value.literal,
-      property = value.property,
-      countArea = value.countArea,
-      countObjects = value.countObjects,
-      countSelection = value.countSelection,
-      donCount = value.donCount,
-      donGiven = value.donGiven,
-      sumCost = value.sumCost,
-      countGroups = value.countGroups,
-      scale = value.scale,
-    ))
+    encoder.encodeSerializableValue(
+      delegate, ValueObject(
+        literal = value.literal,
+        property = value.property,
+        countArea = value.countArea,
+        countObjects = value.countObjects,
+        countSelection = value.countSelection,
+        donCount = value.donCount,
+        donGiven = value.donGiven,
+        sumCost = value.sumCost,
+        countGroups = value.countGroups,
+        scale = value.scale,
+      )
+    )
   }
 
   override fun deserialize(decoder: Decoder): Value {
-    try { return Value(literal = LiteralValue.Str(decoder.decodeString())) } catch (_: SerializationException) {}
-    try { return Value(literal = LiteralValue.IntVal(decoder.decodeLong())) } catch (_: SerializationException) {}
-    try { return Value(literal = LiteralValue.BoolVal(decoder.decodeBoolean())) } catch (_: SerializationException) {}
-    val obj = decoder.decodeSerializableValue(delegate)
-    return Value(
-      literal = obj.literal,
-      property = obj.property,
-      countArea = obj.countArea,
-      countObjects = obj.countObjects,
-      countSelection = obj.countSelection,
-      donCount = obj.donCount,
-      donGiven = obj.donGiven,
-      sumCost = obj.sumCost,
-      countGroups = obj.countGroups,
-      scale = obj.scale,
-    )
+    val jsonDecoder = decoder as? JsonDecoder ?: throw SerializationException("ValueSerializer requires JsonDecoder")
+    return when (val element = jsonDecoder.decodeJsonElement()) {
+      is JsonPrimitive -> {
+        val literal = when {
+          element.isString -> LiteralValue.Str(element.content)
+          element.booleanOrNull != null -> LiteralValue.BoolVal(element.boolean)
+          element.longOrNull != null -> LiteralValue.IntVal(element.long)
+          else -> throw SerializationException("Unsupported value primitive: $element")
+        }
+        Value(literal = literal)
+      }
+
+      is JsonObject -> {
+        val obj = Json.decodeFromJsonElement(delegate, element)
+        Value(
+          literal = obj.literal,
+          property = obj.property,
+          countArea = obj.countArea,
+          countObjects = obj.countObjects,
+          countSelection = obj.countSelection,
+          donCount = obj.donCount,
+          donGiven = obj.donGiven,
+          sumCost = obj.sumCost,
+          countGroups = obj.countGroups,
+          scale = obj.scale,
+        )
+      }
+
+      else -> throw SerializationException("Unsupported value: $element")
+    }
   }
 }

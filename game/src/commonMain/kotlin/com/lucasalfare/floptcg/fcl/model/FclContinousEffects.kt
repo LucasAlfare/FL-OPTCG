@@ -13,6 +13,7 @@ data class ContinuousScope(
   val areas: List<Reference>,
   val player: Reference? = null,
   val filter: Condition? = null,
+  val states: List<FclState>? = null,
 )
 
 @Serializable
@@ -29,4 +30,5 @@ data class ContinuousEffect(
   @SerialName("allowed_targets") val allowedTargets: ContinuousScope? = null,
   val player: Reference? = null,
   @SerialName("attacker_condition") val attackerCondition: Condition? = null,
+  @SerialName("attacking_player") val attackingPlayer: Reference? = null,
 )

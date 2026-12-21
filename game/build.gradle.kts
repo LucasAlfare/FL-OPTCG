@@ -9,8 +9,18 @@ kotlin {
 
   sourceSets {
     commonMain.dependencies {
-      implementation("com.akuleshov7:ktoml-core:0.7.1")
-      implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.9.0")
+      implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     }
+    commonTest.dependencies {
+      implementation(kotlin("test"))
+    }
+  }
+}
+
+tasks.withType<Test>().configureEach {
+  testLogging {
+    showStandardStreams = true
+    events("passed", "skipped", "failed")
+    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
   }
 }

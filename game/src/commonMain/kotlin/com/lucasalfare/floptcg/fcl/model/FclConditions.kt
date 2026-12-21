@@ -23,9 +23,11 @@ data class Condition(
   val player: Reference? = null,
   val area: FclArea? = null,
   @SerialName("object") val objectKind: CardObjectKind? = null,
+  val areas: List<Reference>? = null,
   val filter: Condition? = null,
   val relation: String? = null,
   val colors: List<CardColor>? = null,
   @SerialName("subject_a") val subjectA: Reference? = null,
   @SerialName("subject_b") val subjectB: Reference? = null,
+  @SerialName("other_subject") val otherSubject: Reference? = null,
 )

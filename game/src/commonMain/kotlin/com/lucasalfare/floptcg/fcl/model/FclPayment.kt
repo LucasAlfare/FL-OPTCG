@@ -12,4 +12,6 @@ data class Payment(
   val optional: Boolean? = null,
   val quantity: Quantity? = null,
   val subject: Reference? = null,
+  val payer: Reference? = null,
+  val selection: Selection? = null,
 )

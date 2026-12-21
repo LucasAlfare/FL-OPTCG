@@ -1,5 +1,6 @@
 package com.lucasalfare.floptcg.fcl.model
 
+import com.lucasalfare.floptcg.fcl.model.EditorialExtraValue.BoolVal
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -10,6 +11,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.*
 
 @Serializable
 data class Source(
@@ -91,16 +93,19 @@ object EditorialExtraValueSerializer : KSerializer<EditorialExtraValue> {
       is EditorialExtraValue.Str -> encoder.encodeString(value.value)
       is EditorialExtraValue.LongVal -> encoder.encodeLong(value.value)
       is EditorialExtraValue.DoubleVal -> encoder.encodeDouble(value.value)
-      is EditorialExtraValue.BoolVal -> encoder.encodeBoolean(value.value)
+      is BoolVal -> encoder.encodeBoolean(value.value)
       is EditorialExtraValue.StrList -> encoder.encodeSerializableValue(
         ListSerializer(String.serializer()), value.value
       )
+
       is EditorialExtraValue.LongList -> encoder.encodeSerializableValue(
         ListSerializer(Long.serializer()), value.value
       )
+
       is EditorialExtraValue.DoubleList -> encoder.encodeSerializableValue(
         ListSerializer(Double.serializer()), value.value
       )
+
       is EditorialExtraValue.BoolList -> encoder.encodeSerializableValue(
         ListSerializer(Boolean.serializer()), value.value
       )
@@ -108,14 +113,32 @@ object EditorialExtraValueSerializer : KSerializer<EditorialExtraValue> {
   }
 
   override fun deserialize(decoder: Decoder): EditorialExtraValue {
-    try { return EditorialExtraValue.Str(decoder.decodeString()) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.LongVal(decoder.decodeLong()) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.DoubleVal(decoder.decodeDouble()) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.BoolVal(decoder.decodeBoolean()) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.StrList(decoder.decodeSerializableValue(ListSerializer(String.serializer()))) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.LongList(decoder.decodeSerializableValue(ListSerializer(Long.serializer()))) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.DoubleList(decoder.decodeSerializableValue(ListSerializer(Double.serializer()))) } catch (_: SerializationException) {}
-    try { return EditorialExtraValue.BoolList(decoder.decodeSerializableValue(ListSerializer(Boolean.serializer()))) } catch (_: SerializationException) {}
-    throw SerializationException("Unsupported editorial.extra value")
+    val jsonDecoder =
+      decoder as? JsonDecoder ?: throw SerializationException("EditorialExtraValueSerializer requires JsonDecoder")
+    return when (val element = jsonDecoder.decodeJsonElement()) {
+      is JsonPrimitive -> when {
+        element.isString -> EditorialExtraValue.Str(element.content)
+        element.booleanOrNull != null -> BoolVal(element.boolean)
+        element.longOrNull != null -> EditorialExtraValue.LongVal(element.long)
+        element.doubleOrNull != null -> EditorialExtraValue.DoubleVal(element.double)
+        else -> throw SerializationException("Unsupported editorial.extra: $element")
+      }
+
+      is JsonArray -> {
+        if (element.isEmpty()) throw SerializationException("Empty editorial.extra array")
+        val prims = element.map {
+          it as? JsonPrimitive ?: throw SerializationException("editorial.extra array must hold primitives")
+        }
+        when {
+          prims.all { it.isString } -> EditorialExtraValue.StrList(prims.map { it.content })
+          prims.all { it.booleanOrNull != null } -> EditorialExtraValue.BoolList(prims.map { it.boolean })
+          prims.all { it.longOrNull != null } -> EditorialExtraValue.LongList(prims.map { it.long })
+          prims.all { it.doubleOrNull != null } -> EditorialExtraValue.DoubleList(prims.map { it.double })
+          else -> throw SerializationException("editorial.extra array mixed types: $element")
+        }
+      }
+
+      else -> throw SerializationException("Unsupported editorial.extra: $element")
+    }
   }
 }
