@@ -1,5 +1,6 @@
 plugins {
-  id("org.jetbrains.kotlin.multiplatform") version "2.3.0" apply false
+  id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false
+  id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0" apply false
 }
 
 subprojects {
@@ -9,6 +10,5 @@ subprojects {
   repositories {
     google()
     mavenCentral()
-    maven { url = uri("https://jitpack.io") }
   }
 }
