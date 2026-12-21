@@ -27,8 +27,6 @@ enum class PropertyName {
   CATEGORY, NAME, COLOR, TYPE, ATTRIBUTE, POWER, BASE_POWER, COST, BASE_COST, LEADER_LIFE, COUNTER, STATE, AREA, PLAYER_CONTEXT, OWNER, CONTROLLER, KEYWORD_EFFECT, KEYWORD, DON_GIVEN_TO_CARD,
 }
 
-enum class ColorSetRelation { DISJOINT, OVERLAPS, EQUAL }
-enum class InstanceIdentityRelation { SAME, DIFFERENT }
 enum class DonCountScope { FIELD, COST_AREA, DON_DECK }
 enum class CardObjectKind { CARD, DON }
 
@@ -36,19 +34,11 @@ enum class ReferenceForm {
   SOURCE, EVENT_OBJECT, PLAYER, AREA, SELECTED_OBJECT, SELECTED_SET, TEXT_DESIGNATED_OBJECT, ATTACKER, ATTACK_TARGET, BATTLE, TOP_CARD, CANDIDATE,
 }
 
-enum class ValueKind {
-  LITERAL, PROPERTY, COUNT_AREA, COUNT_OBJECTS, COUNT_SELECTION, DON_COUNT, DON_GIVEN, SUM_COST, COUNT_GROUPS, SCALE,
-}
-
-enum class CountSourceKind {
-  COUNT_AREA, COUNT_OBJECTS, COUNT_SELECTION, DON_COUNT, DON_GIVEN,
-}
-
 @Serializable
 data class Reference(
   val kind: ReferenceForm,
   val role: PlayerRole? = null,
-  val player: PlayerRole? = null,
+  val player: Reference? = null,
   @SerialName("name") val areaName: FclArea? = null,
   val selection: String? = null,
   val designation: String? = null,
@@ -75,31 +65,22 @@ object LiteralValueSerializer : KSerializer<LiteralValue> {
   }
 
   override fun deserialize(decoder: Decoder): LiteralValue {
-    try {
-      return LiteralValue.Str(decoder.decodeString())
-    } catch (_: SerializationException) {
-    }
-    try {
-      return LiteralValue.IntVal(decoder.decodeLong())
-    } catch (_: SerializationException) {
-    }
-    try {
-      return LiteralValue.BoolVal(decoder.decodeBoolean())
-    } catch (_: SerializationException) {
-    }
+    try { return LiteralValue.Str(decoder.decodeString()) } catch (_: SerializationException) {}
+    try { return LiteralValue.IntVal(decoder.decodeLong()) } catch (_: SerializationException) {}
+    try { return LiteralValue.BoolVal(decoder.decodeBoolean()) } catch (_: SerializationException) {}
     throw SerializationException("Unsupported literal value")
   }
 }
 
 @Serializable
 data class CountArea(
-  val player: PlayerRole,
+  val player: Reference,
   val area: FclArea,
 )
 
 @Serializable
 data class CountObjects(
-  val player: PlayerRole? = null,
+  val player: Reference? = null,
   val area: FclArea,
   @SerialName("object") val objectKind: CardObjectKind? = null,
   val filter: Condition? = null,
@@ -122,14 +103,13 @@ data class DonGiven(
 
 @Serializable
 data class SumCost(
-  val player: PlayerRole? = null,
+  val player: Reference? = null,
   val area: FclArea,
   val filter: Condition? = null,
 )
 
 @Serializable
 data class CountSource(
-  val kind: CountSourceKind,
   @SerialName("count_area") val countArea: CountArea? = null,
   @SerialName("count_objects") val countObjects: CountObjects? = null,
   @SerialName("count_selection") val countSelection: CountSelection? = null,
@@ -149,9 +129,8 @@ data class Scale(
   val multiplier: Int,
 )
 
-@Serializable
+@Serializable(with = ValueSerializer::class)
 data class Value(
-  val kind: ValueKind,
   val literal: LiteralValue? = null,
   val property: PropertyName? = null,
   @SerialName("count_area") val countArea: CountArea? = null,
@@ -163,3 +142,56 @@ data class Value(
   @SerialName("count_groups") val countGroups: CountGroups? = null,
   val scale: Scale? = null,
 )
+
+@Serializable
+private data class ValueObject(
+  val literal: LiteralValue? = null,
+  val property: PropertyName? = null,
+  @SerialName("count_area") val countArea: CountArea? = null,
+  @SerialName("count_objects") val countObjects: CountObjects? = null,
+  @SerialName("count_selection") val countSelection: CountSelection? = null,
+  @SerialName("don_count") val donCount: DonCount? = null,
+  @SerialName("don_given") val donGiven: DonGiven? = null,
+  @SerialName("sum_cost") val sumCost: SumCost? = null,
+  @SerialName("count_groups") val countGroups: CountGroups? = null,
+  val scale: Scale? = null,
+)
+
+object ValueSerializer : KSerializer<Value> {
+  private val delegate = ValueObject.serializer()
+  override val descriptor: SerialDescriptor = delegate.descriptor
+
+  override fun serialize(encoder: Encoder, value: Value) {
+    encoder.encodeSerializableValue(delegate, ValueObject(
+      literal = value.literal,
+      property = value.property,
+      countArea = value.countArea,
+      countObjects = value.countObjects,
+      countSelection = value.countSelection,
+      donCount = value.donCount,
+      donGiven = value.donGiven,
+      sumCost = value.sumCost,
+      countGroups = value.countGroups,
+      scale = value.scale,
+    ))
+  }
+
+  override fun deserialize(decoder: Decoder): Value {
+    try { return Value(literal = LiteralValue.Str(decoder.decodeString())) } catch (_: SerializationException) {}
+    try { return Value(literal = LiteralValue.IntVal(decoder.decodeLong())) } catch (_: SerializationException) {}
+    try { return Value(literal = LiteralValue.BoolVal(decoder.decodeBoolean())) } catch (_: SerializationException) {}
+    val obj = decoder.decodeSerializableValue(delegate)
+    return Value(
+      literal = obj.literal,
+      property = obj.property,
+      countArea = obj.countArea,
+      countObjects = obj.countObjects,
+      countSelection = obj.countSelection,
+      donCount = obj.donCount,
+      donGiven = obj.donGiven,
+      sumCost = obj.sumCost,
+      countGroups = obj.countGroups,
+      scale = obj.scale,
+    )
+  }
+}

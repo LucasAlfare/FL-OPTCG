@@ -1,6 +1,5 @@
 package com.lucasalfare.floptcg.fcl.model
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class OperationKind {
@@ -24,32 +23,6 @@ enum class DurationKind {
 @Serializable
 data class Duration(
   val kind: DurationKind,
-  val player: PlayerRole? = null,
+  val player: Reference? = null,
   val condition: Condition? = null,
-)
-
-@Serializable
-data class Operation(
-  val kind: OperationKind,
-  val subject: Reference? = null,
-  val recipient: Reference? = null,
-  val player: PlayerRole? = null,
-  val quantity: Quantity? = null,
-  @SerialName("source_area") val sourceArea: FclArea? = null,
-  @SerialName("destination_area") val destinationArea: FclArea? = null,
-  val face: FclFace? = null,
-  val state: FclState? = null,
-  val position: FclPosition? = null,
-  @SerialName("order_chooser") val orderChooser: PlayerRole? = null,
-  @SerialName("source_state") val sourceState: FclState? = null,
-  @SerialName("arrival_state") val arrivalState: FclState? = null,
-  @SerialName("look_step") val lookStep: String? = null,
-  val recipients: List<PlayerRole>? = null,
-  val area: FclArea? = null,
-  val operator: ModifyOperator? = null,
-  val value: Value? = null,
-  val duration: Duration? = null,
-  val property: CharacteristicProperty? = null,
-  @SerialName("keyword_effect") val keywordEffect: KeywordEffectKind? = null,
-  val outcome: GameOutcome? = null,
 )

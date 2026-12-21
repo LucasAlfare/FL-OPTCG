@@ -13,7 +13,12 @@ enum class AutoTiming {
 
 enum class ActivateWindow { MAIN_PHASE, EVENT_CARD_RESOLUTION }
 
-enum class UsageLimit { ONCE_PER_TURN }
+enum class UsageLimitKind { ONCE_PER_TURN }
+
+@Serializable
+data class UsageLimit(
+  val kind: UsageLimitKind,
+)
 
 @Serializable
 data class Effect(

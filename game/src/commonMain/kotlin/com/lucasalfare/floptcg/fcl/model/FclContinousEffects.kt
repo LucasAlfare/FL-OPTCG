@@ -10,8 +10,8 @@ enum class ContinuousKind {
 @Serializable
 data class ContinuousScope(
   @SerialName("object") val objectKind: CardObjectKind,
-  val areas: List<FclArea>,
-  val player: PlayerRole? = null,
+  val areas: List<Reference>,
+  val player: Reference? = null,
   val filter: Condition? = null,
 )
 
@@ -27,6 +27,6 @@ data class ContinuousEffect(
   @SerialName("keyword_effect") val keywordEffect: KeywordEffectKind? = null,
   @SerialName("target_scope") val targetScope: ContinuousScope? = null,
   @SerialName("allowed_targets") val allowedTargets: ContinuousScope? = null,
-  val player: PlayerRole? = null,
+  val player: Reference? = null,
   @SerialName("attacker_condition") val attackerCondition: Condition? = null,
 )

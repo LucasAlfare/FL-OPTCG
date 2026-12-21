@@ -1,15 +1,14 @@
 package com.lucasalfare.floptcg.fcl.model
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class QuantityKind { FIXED, UP_TO, DYNAMIC, ALL }
 
 @Serializable
 data class Quantity(
-  val kind: QuantityKind,
-  val fixed: Int? = null,
-  @SerialName("up_to") val upTo: Int? = null,
+  val mode: QuantityKind,
+  val value: Value? = null,
+  val maximum: Value? = null,
   val dynamic: Value? = null,
 )
 
