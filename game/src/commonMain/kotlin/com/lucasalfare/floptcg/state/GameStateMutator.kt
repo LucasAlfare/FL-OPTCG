@@ -1,24 +1,7 @@
 package com.lucasalfare.floptcg.state
 
-import com.lucasalfare.floptcg.core.BattleId
-import com.lucasalfare.floptcg.core.CardFace
-import com.lucasalfare.floptcg.core.CardInstanceId
-import com.lucasalfare.floptcg.core.CardPosition
-import com.lucasalfare.floptcg.core.CardState
-import com.lucasalfare.floptcg.core.DonInstanceId
-import com.lucasalfare.floptcg.core.GameArea
-import com.lucasalfare.floptcg.core.PlayerId
-import com.lucasalfare.floptcg.event.CardEnteredPlay
-import com.lucasalfare.floptcg.event.CardLeftPlay
-import com.lucasalfare.floptcg.event.CardMoved
-import com.lucasalfare.floptcg.event.DonAttached
-import com.lucasalfare.floptcg.event.DonRemoved
-import com.lucasalfare.floptcg.event.DonReturned
-import com.lucasalfare.floptcg.event.EventSnapshot
-import com.lucasalfare.floptcg.event.GameEvent
-import com.lucasalfare.floptcg.event.GameEventContext
-import com.lucasalfare.floptcg.event.GameEventSequence
-import com.lucasalfare.floptcg.event.AreaLocation
+import com.lucasalfare.floptcg.core.*
+import com.lucasalfare.floptcg.event.*
 
 private data class CardLocation(val player: PlayerId, val area: GameArea)
 
@@ -39,10 +22,8 @@ object GameStateMutator {
     val invBefore = GameStateInvariant.check(state)
     if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
 
-    val fromLoc = findCardLocation(state, cardId)
-      ?: return StateMutationResult.Impossible("Card $cardId not found")
-    val card = state.cards[cardId]
-      ?: return StateMutationResult.Impossible("Card $cardId missing from registry")
+    val fromLoc = findCardLocation(state, cardId) ?: return StateMutationResult.Impossible("Card $cardId not found")
+    val card = state.cards[cardId] ?: return StateMutationResult.Impossible("Card $cardId missing from registry")
 
     val createsNewInstance = fromLoc.area in NEW_INSTANCE_SOURCE_AREAS
     val leavingField = fromLoc.area in FIELD_AREAS && toArea.area !in FIELD_AREAS
@@ -52,10 +33,9 @@ object GameStateMutator {
     val events = mutableListOf<GameEvent>()
 
     for (donId in card.attachedDon) {
-      val don = newState.dons[donId]
-        ?: return StateMutationResult.Invalid(
-          listOf(InvariantViolation("UNKNOWN_DON_REFERENCED", "DON $donId listed in attachedDon of $cardId but missing"))
-        )
+      val don = newState.dons[donId] ?: return StateMutationResult.Invalid(
+        listOf(InvariantViolation("UNKNOWN_DON_REFERENCED", "DON $donId listed in attachedDon of $cardId but missing"))
+      )
       newState = returnDonToCostAreaRested(newState, donId, don.owner)
       events += DonReturned(eventCtx(baseContext, sequence), donId, don.owner)
     }
@@ -111,8 +91,7 @@ object GameStateMutator {
     val invBefore = GameStateInvariant.check(state)
     if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
 
-    val loc = findCardLocation(state, cardId)
-      ?: return StateMutationResult.Impossible("Card $cardId not found")
+    val loc = findCardLocation(state, cardId) ?: return StateMutationResult.Impossible("Card $cardId not found")
     if (loc.area !in setOf(GameArea.LEADER_AREA, GameArea.CHARACTER_AREA, GameArea.STAGE_AREA)) {
       return StateMutationResult.Impossible("Card $cardId is in ${loc.area}, not restable")
     }
@@ -156,18 +135,22 @@ object GameStateMutator {
     val invBefore = GameStateInvariant.check(state)
     if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
 
-    val fromLoc = findDonLocation(state, donId)
-      ?: return StateMutationResult.Impossible("DON $donId not found")
-    if (fromLoc is DonLocation.Attached) {
-      return StateMutationResult.Impossible("DON $donId is attached; use detachDon first")
+    val fromLoc = findDonLocation(state, donId) ?: return StateMutationResult.Impossible("DON $donId not found")
+    if (fromLoc !is DonLocation.Area) {
+      return StateMutationResult.Impossible("DON $donId is attached; use a DON attachment procedure")
     }
-    if (toArea.area !in DON_AREAS) {
-      return StateMutationResult.Impossible("DON can only go to DON_DECK or COST_AREA, got ${toArea.area}")
+    if (fromLoc.area !in DON_AREAS || toArea.area !in DON_AREAS) {
+      return StateMutationResult.Impossible("DON can only move between DON_DECK and COST_AREA")
+    }
+    val don = state.dons[donId] ?: return StateMutationResult.Impossible("DON $donId missing from registry")
+    if (fromLoc.player != don.owner || toArea.player != don.owner) {
+      return StateMutationResult.Impossible("DON $donId cannot be transferred between players")
+    }
+    if (toArea.player !in state.players) {
+      return StateMutationResult.Impossible("Destination player ${toArea.player} does not exist")
     }
 
-    val don = state.dons[donId] ?: return StateMutationResult.Impossible("DON $donId missing")
-    var newState = removeDonFromArea(state, (fromLoc as DonLocation.Area), donId)
-
+    var newState = removeDonFromArea(state, fromLoc, donId)
     val newDonState = if (toArea.area == GameArea.COST_AREA) costAreaState else null
     newState = newState.copy(dons = newState.dons + (donId to don.copy(state = newDonState)))
     newState = addDonToArea(newState, toArea, donId, position)
@@ -177,18 +160,106 @@ object GameStateMutator {
     return StateMutationResult.Success(newState, emptyList())
   }
 
+  fun setDonState(
+    state: GameState,
+    donId: DonInstanceId,
+    newDonState: CardState,
+  ): StateMutationResult {
+    val invBefore = GameStateInvariant.check(state)
+    if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
+
+    val location = findDonLocation(state, donId) ?: return StateMutationResult.Impossible("DON $donId not found")
+    if (location !is DonLocation.Area || location.area != GameArea.COST_AREA) {
+      return StateMutationResult.Impossible("Only DON!! in COST_AREA can be rested or activated")
+    }
+    val don = state.dons[donId] ?: return StateMutationResult.Impossible("DON $donId missing from registry")
+    if (don.owner != location.player) {
+      return StateMutationResult.Impossible("DON $donId is not in its owner's Cost Area")
+    }
+    if (don.state == newDonState) return StateMutationResult.Success(state, emptyList())
+
+    val newState = state.copy(dons = state.dons + (donId to don.copy(state = newDonState)))
+    val invAfter = GameStateInvariant.check(newState)
+    if (invAfter.isNotEmpty()) return StateMutationResult.Invalid(invAfter)
+    return StateMutationResult.Success(newState, emptyList())
+  }
+
+  fun moveDonToDeck(
+    state: GameState,
+    donId: DonInstanceId,
+    player: PlayerId,
+    baseContext: GameEventContext,
+    sequence: GameEventSequence,
+  ): StateMutationResult {
+    val invBefore = GameStateInvariant.check(state)
+    if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
+    if (player !in state.players) {
+      return StateMutationResult.Impossible("Player $player does not exist")
+    }
+
+    val location = findDonLocation(state, donId) ?: return StateMutationResult.Impossible("DON $donId not found")
+    val don = state.dons[donId] ?: return StateMutationResult.Impossible("DON $donId missing from registry")
+    if (don.owner != player) {
+      return StateMutationResult.Impossible("DON $donId cannot be returned to another player's DON!! Deck")
+    }
+
+    var newState = state
+    val events = mutableListOf<GameEvent>()
+    when (location) {
+      is DonLocation.Area -> {
+        if (location.player != player || location.area != GameArea.COST_AREA) {
+          return StateMutationResult.Impossible(
+            "DON_MINUS can move an unattached DON!! only from its owner's COST_AREA",
+          )
+        }
+        newState = removeDonFromArea(newState, location, donId)
+      }
+
+      is DonLocation.Attached -> {
+        val hostLocation = findCardLocation(state, location.host)
+          ?: return StateMutationResult.Impossible("Host ${location.host} of DON $donId is not in the Field")
+        if (hostLocation.player != player || hostLocation.area !in DON_ATTACHABLE_HOST_AREAS) {
+          return StateMutationResult.Impossible("DON $donId is not attached to this player's Leader or Character")
+        }
+        val host = newState.cards[location.host]
+          ?: return StateMutationResult.Impossible("Host ${location.host} of DON $donId is missing")
+        if (host.controller != player || don.state != null) {
+          return StateMutationResult.Impossible("Attached DON $donId has an invalid host or state")
+        }
+        newState = newState.copy(
+          cards = newState.cards + (location.host to host.copy(attachedDon = host.attachedDon - donId)),
+        )
+        events += DonRemoved(eventCtx(baseContext, sequence), donId, location.host)
+      }
+    }
+
+    newState = newState.copy(dons = newState.dons + (donId to don.copy(state = null)))
+    newState = addDonToArea(
+      newState,
+      AreaRef(player, GameArea.DON_DECK),
+      donId,
+      CardPosition.BOTTOM,
+    )
+    events += DonReturned(eventCtx(baseContext, sequence), donId, player)
+
+    val invAfter = GameStateInvariant.check(newState)
+    if (invAfter.isNotEmpty()) return StateMutationResult.Invalid(invAfter)
+    return StateMutationResult.Success(newState, events)
+  }
+
   fun attachDon(
     state: GameState,
     donId: DonInstanceId,
     hostCardId: CardInstanceId,
     baseContext: GameEventContext,
     sequence: GameEventSequence,
+    sourceState: CardState = CardState.ACTIVE,
+    allowRestedSource: Boolean = false,
   ): StateMutationResult {
     val invBefore = GameStateInvariant.check(state)
     if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
 
-    val donLoc = findDonLocation(state, donId)
-      ?: return StateMutationResult.Impossible("DON $donId not found")
+    val donLoc = findDonLocation(state, donId) ?: return StateMutationResult.Impossible("DON $donId not found")
     if (donLoc is DonLocation.Attached) {
       return StateMutationResult.Impossible("DON $donId is already attached to ${donLoc.host}")
     }
@@ -196,16 +267,25 @@ object GameStateMutator {
       return StateMutationResult.Impossible("DON $donId must be in COST_AREA to attach")
     }
     val don = state.dons[donId] ?: return StateMutationResult.Impossible("DON $donId missing")
-    if (don.state != CardState.ACTIVE) {
-      return StateMutationResult.Impossible("DON $donId is not ACTIVE")
+    if (donLoc.player != don.owner) {
+      return StateMutationResult.Impossible("DON $donId is not in its owner's COST_AREA")
+    }
+    if (don.state != sourceState) {
+      return StateMutationResult.Impossible("DON $donId is ${don.state}, not the required $sourceState state")
+    }
+    if (sourceState == CardState.RESTED && !allowRestedSource) {
+      return StateMutationResult.Impossible("Attaching RESTED DON!! requires explicit text/FAQ authorization")
     }
 
-    val hostLoc = findCardLocation(state, hostCardId)
-      ?: return StateMutationResult.Impossible("Host $hostCardId not found")
+    val hostLoc =
+      findCardLocation(state, hostCardId) ?: return StateMutationResult.Impossible("Host $hostCardId not found")
     if (hostLoc.area !in DON_ATTACHABLE_HOST_AREAS) {
       return StateMutationResult.Impossible("Host $hostCardId is in ${hostLoc.area}; DON attaches only to Leader/Character")
     }
     val host = state.cards[hostCardId] ?: return StateMutationResult.Impossible("Host $hostCardId missing")
+    if (hostLoc.player != don.owner || host.controller != don.owner) {
+      return StateMutationResult.Impossible("DON $donId cannot be given to another player's Leader or Character")
+    }
 
     var newState = removeDonFromArea(state, donLoc, donId)
     newState = newState.copy(
@@ -233,6 +313,16 @@ object GameStateMutator {
       ?: return StateMutationResult.Impossible("DON $donId is not attached to any host")
     val hostCardId = hostEntry.key
     val host = hostEntry.value
+    val hostLoc = findCardLocation(state, hostCardId)
+      ?: return StateMutationResult.Impossible("Host $hostCardId is not in the Field")
+    if (hostLoc.area !in DON_ATTACHABLE_HOST_AREAS || hostLoc.player != don.owner || host.controller != don.owner) {
+      return StateMutationResult.Impossible("DON $donId is attached to an invalid or foreign host")
+    }
+    if (don.state != null) {
+      return StateMutationResult.Invalid(
+        listOf(InvariantViolation("ATTACHED_DON_HAS_STATE", "Attached DON $donId must have state=null")),
+      )
+    }
 
     var newState = state.copy(
       cards = state.cards + (hostCardId to host.copy(attachedDon = host.attachedDon - donId)),
@@ -240,6 +330,41 @@ object GameStateMutator {
     newState = returnDonToCostAreaRested(newState, donId, don.owner)
 
     val events = listOf(DonRemoved(eventCtx(baseContext, sequence), donId, hostCardId))
+    val invAfter = GameStateInvariant.check(newState)
+    if (invAfter.isNotEmpty()) return StateMutationResult.Invalid(invAfter)
+    return StateMutationResult.Success(newState, events)
+  }
+
+  fun returnAttachedDons(
+    state: GameState,
+    player: PlayerId,
+    baseContext: GameEventContext,
+    sequence: GameEventSequence,
+  ): StateMutationResult {
+    val invBefore = GameStateInvariant.check(state)
+    if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
+    val playerState = state.players[player] ?: return StateMutationResult.Impossible("Player $player does not exist")
+
+    val hostIds = playerState.leaderArea.cards + playerState.characterArea.cards
+    val donIds = hostIds.flatMap { state.cards[it]?.attachedDon.orEmpty() }
+    if (donIds.isEmpty()) return StateMutationResult.Success(state, emptyList())
+
+    var newState = state
+    val events = mutableListOf<GameEvent>()
+    for (hostId in hostIds) {
+      val host = newState.cards[hostId] ?: return StateMutationResult.Impossible("Host $hostId is missing")
+      for (donId in host.attachedDon.toList()) {
+        val don = newState.dons[donId] ?: return StateMutationResult.Invalid(
+          listOf(InvariantViolation("UNKNOWN_DON_REFERENCED", "DON $donId attached to $hostId is missing")),
+        )
+        if (don.owner != player || host.controller != player) {
+          return StateMutationResult.Impossible("Attached DON $donId does not belong to player $player")
+        }
+        newState = returnDonToCostAreaRested(newState, donId, player)
+        events += DonReturned(eventCtx(baseContext, sequence), donId, player)
+      }
+    }
+
     val invAfter = GameStateInvariant.check(newState)
     if (invAfter.isNotEmpty()) return StateMutationResult.Invalid(invAfter)
     return StateMutationResult.Success(newState, events)
@@ -255,8 +380,8 @@ object GameStateMutator {
     val invBefore = GameStateInvariant.check(state)
     if (invBefore.isNotEmpty()) return StateMutationResult.Invalid(invBefore)
 
-    val player = state.players[areaRef.player]
-      ?: return StateMutationResult.Impossible("Player ${areaRef.player} not found")
+    val player =
+      state.players[areaRef.player] ?: return StateMutationResult.Impossible("Player ${areaRef.player} not found")
     val areaState = getArea(player, areaRef.area)
     if (newOrder.toSet() != areaState.cards.toSet() || newOrder.size != areaState.cards.size) {
       return StateMutationResult.Impossible("newOrder must be a permutation of current contents")

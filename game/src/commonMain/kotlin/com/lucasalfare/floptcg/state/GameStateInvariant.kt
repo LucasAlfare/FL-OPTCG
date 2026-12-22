@@ -1,5 +1,7 @@
 package com.lucasalfare.floptcg.state
 
+import com.lucasalfare.floptcg.core.CardInstanceId
+import com.lucasalfare.floptcg.core.DonInstanceId
 import com.lucasalfare.floptcg.core.GameArea
 
 internal val FIELD_AREAS: Set<GameArea> = setOf(
@@ -56,8 +58,8 @@ internal fun setArea(playerState: PlayerState, area: GameArea, newArea: AreaStat
 object GameStateInvariant {
   fun check(state: GameState): List<InvariantViolation> {
     val violations = mutableListOf<InvariantViolation>()
-    val cardAreaCount = mutableMapOf<com.lucasalfare.floptcg.core.CardInstanceId, Int>()
-    val donLocationCount = mutableMapOf<com.lucasalfare.floptcg.core.DonInstanceId, Int>()
+    val cardAreaCount = mutableMapOf<CardInstanceId, Int>()
+    val donLocationCount = mutableMapOf<DonInstanceId, Int>()
 
     for ((playerId, ps) in state.players) {
       forEachArea(ps) { area, areaState ->
@@ -76,6 +78,7 @@ object GameStateInvariant {
             )
           }
         }
+
         areaState.dons.forEach { donId ->
           donLocationCount.merge(donId, 1, Int::plus)
           if (donId !in state.dons) {
@@ -84,6 +87,29 @@ object GameStateInvariant {
               "DON $donId referenced in $area of player $playerId but missing from dons registry",
             )
           }
+
+          val don = state.dons[donId]
+          if (don != null) {
+            if (don.owner != playerId) {
+              violations += InvariantViolation(
+                "DON_IN_FOREIGN_AREA",
+                "DON $donId owned by ${don.owner} is in $area of player $playerId",
+              )
+            }
+            if (area == GameArea.DON_DECK && don.state != null) {
+              violations += InvariantViolation(
+                "DON_DECK_HAS_STATE",
+                "DON $donId in DON_DECK must have state=null",
+              )
+            }
+            if (area == GameArea.COST_AREA && don.state == null) {
+              violations += InvariantViolation(
+                "COST_DON_MISSING_STATE",
+                "DON $donId in COST_AREA must be ACTIVE or RESTED",
+              )
+            }
+          }
+
           if (area in CARD_ONLY_AREAS) {
             violations += InvariantViolation(
               "DON_IN_CARD_AREA",
@@ -92,6 +118,7 @@ object GameStateInvariant {
           }
         }
       }
+
       if (ps.leaderArea.cards.size > 1) {
         violations += InvariantViolation(
           "LEADER_CARDINALITY",
@@ -114,6 +141,7 @@ object GameStateInvariant {
           "Card $cardId appears in $count areas",
         )
       }
+
       for (donId in card.attachedDon) {
         donLocationCount.merge(donId, 1, Int::plus)
         if (donId !in state.dons) {
@@ -122,20 +150,37 @@ object GameStateInvariant {
             "DON $donId listed in attachedDon of card $cardId but missing from dons registry",
           )
         }
-        val hostArea = state.players.values.firstNotNullOfOrNull { ps ->
-          if (cardId in getArea(ps, GameArea.LEADER_AREA).cards) GameArea.LEADER_AREA
-          else if (cardId in getArea(ps, GameArea.CHARACTER_AREA).cards) GameArea.CHARACTER_AREA
-          else if (cardId in getArea(ps, GameArea.STAGE_AREA).cards) GameArea.STAGE_AREA
-          else if (cardId in getArea(ps, GameArea.DECK).cards) GameArea.DECK
-          else if (cardId in getArea(ps, GameArea.HAND).cards) GameArea.HAND
-          else if (cardId in getArea(ps, GameArea.TRASH).cards) GameArea.TRASH
-          else if (cardId in getArea(ps, GameArea.LIFE_AREA).cards) GameArea.LIFE_AREA
-          else null
+
+        val attachedDon = state.dons[donId]
+        if (attachedDon != null && attachedDon.state != null) {
+          violations += InvariantViolation(
+            "ATTACHED_DON_HAS_STATE",
+            "Attached DON $donId on card $cardId must have state=null",
+          )
         }
-        if (hostArea != null && hostArea !in DON_ATTACHABLE_HOST_AREAS) {
+
+        val hostLocation = state.players.entries.firstNotNullOfOrNull { (hostPlayer, ps) ->
+          when {
+            cardId in ps.leaderArea.cards -> hostPlayer to GameArea.LEADER_AREA
+            cardId in ps.characterArea.cards -> hostPlayer to GameArea.CHARACTER_AREA
+            cardId in ps.stageArea.cards -> hostPlayer to GameArea.STAGE_AREA
+            cardId in ps.deck.cards -> hostPlayer to GameArea.DECK
+            cardId in ps.hand.cards -> hostPlayer to GameArea.HAND
+            cardId in ps.trash.cards -> hostPlayer to GameArea.TRASH
+            cardId in ps.lifeArea.cards -> hostPlayer to GameArea.LIFE_AREA
+            else -> null
+          }
+        }
+
+        if (hostLocation == null || hostLocation.second !in DON_ATTACHABLE_HOST_AREAS) {
           violations += InvariantViolation(
             "DON_ATTACHED_TO_INVALID_HOST",
-            "DON $donId attached to card $cardId in $hostArea; only LEADER_AREA/CHARACTER_AREA allowed",
+            "DON $donId attached to card $cardId outside Leader/Character areas",
+          )
+        } else if (attachedDon != null && (hostLocation.first != attachedDon.owner || card.controller != attachedDon.owner)) {
+          violations += InvariantViolation(
+            "DON_ATTACHED_TO_FOREIGN_HOST",
+            "DON $donId must be attached to a Leader/Character controlled by its owner",
           )
         }
       }
